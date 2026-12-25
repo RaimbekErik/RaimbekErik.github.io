@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How PageRank works</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&family=Young+Serif&family=JetBrains+Mono&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfaff,#20203a);--ink:light-dark(#383a5c,#efedfb);--soft:light-dark(#666889,#b9b8d6);--hover:light-dark(#efeafc,#35355c);--faint:light-dark(#e4e0f2,#45456e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.65 Urbanist,"Segoe UI",sans-serif;overflow-x:clip}
+#read{position:fixed;top:0;left:0;height:5px;width:100%;z-index:9;background:linear-gradient(90deg,#f9c0c7,#ffd6b0,#fbeeb0,#bfe6cf,#b5d8f6,#cfc2f3);transform-origin:left;transform:scaleX(0)}
+header{display:flex;justify-content:space-between;max-width:1160px;margin:auto;padding:24px 20px 0;font-weight:600}header a{color:inherit;text-decoration:none;padding:8px 0}header a:hover{text-decoration:underline;text-decoration-color:#cfc2f3;text-decoration-thickness:4px;text-underline-offset:6px}
+.col{max-width:660px;margin:auto;padding:0 20px}.gap{padding-top:clamp(72px,11vw,140px)}
+h1,h2{font-weight:500;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1,.end h2,.huge{font-family:"Young Serif",Georgia,serif;font-weight:400;letter-spacing:-.01em}
+h1{font-size:clamp(38px,6vw,70px);line-height:1.04;text-align:center;margin:clamp(24px,3.4vw,44px) auto 16px;padding:0 20px}
+h2{font-size:clamp(32px,4.4vw,48px);line-height:1.12;margin-bottom:22px}
+h3{font-weight:600;font-size:26px;line-height:1.2;margin:0 0 8px}
+p{margin:0 0 20px}.lead{text-align:center;font-size:21px;max-width:46ch;margin:0 auto;padding:0 20px}.note{font-size:16px;color:var(--soft)}
+a{color:inherit;text-decoration-color:#a392e6;text-decoration-thickness:2px;text-underline-offset:4px}
+.panel{max-width:1160px;margin:36px auto 0;border-radius:44px;padding:clamp(18px,3vw,40px)}
+@media(max-width:1200px){.panel{margin-inline:16px}}
+svg{display:block;width:100%;overflow:visible}svg text{font-family:Urbanist,sans-serif;font-weight:600;fill:var(--ink)}.n{paint-order:stroke;stroke:var(--bg);stroke-width:6px;stroke-linejoin:round}.katex-display{margin:.5em 0}
+button{font:600 17px/1.2 Urbanist,sans-serif;color:var(--ink);background:none;border:1.5px solid var(--ink);border-radius:99px;min-height:46px;padding:10px 22px;cursor:pointer}button:hover{background:var(--hover)}button:disabled{opacity:.45;cursor:default}button[aria-pressed=true],button.go{background:#cfc2f3;border-color:#cfc2f3;color:#383a5c}
+:focus-visible{outline:3px solid #a392e6;outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+.say{text-align:center;font-size:21px;font-weight:500;line-height:1.45;max-width:44ch;margin:14px auto 0;min-height:3em;text-wrap:balance}
+.pg{cursor:pointer}.pg:focus{outline:none}.pg:focus-visible circle{stroke:#a392e6;stroke-width:5}
+c-{display:inline-block;padding:0 .5em;border-radius:99px;color:#383a5c;font-weight:600;line-height:1.35;white-space:nowrap;background:var(--c)}
+.rose{--c:#f9c0c7}.peach{--c:#ffd6b0}.sun{--c:#fbeeb0}.mint{--c:#bfe6cf}.blue{--c:#b5d8f6}.violet{--c:#cfc2f3}
+#guess{height:clamp(360px,48vw,540px)}
+/* one card holds one idea: its words and the thing to play with */
+.card{max-width:1000px;margin:clamp(48px,7vw,88px) auto 0;border:4px solid var(--c);border-radius:52px;padding:clamp(28px,5.4vw,64px)}
+.card .col{margin-inline:0;padding-inline:0}.card .panel{margin:32px 0 0;padding:0;max-width:none;border-radius:0}
+@media(max-width:1040px){.card{margin-inline:12px}}@media(max-width:600px){.card{border-radius:36px;padding:26px 16px}}
+/* the table */
+.mx{--u:54px;position:relative;display:grid;grid-template-columns:auto repeat(6,var(--u)) 44px var(--u) 44px var(--u);gap:5px;justify-content:center;align-items:center;font-size:17px;font-weight:600;text-align:center}
+.mx i{font-style:normal;height:var(--u);display:grid;place-items:center;border-radius:28%;border:1.5px solid var(--faint);cursor:pointer}
+.mx i.on{background:var(--c);border-color:var(--c);color:#383a5c}
+.mx button{border:0;padding:0 10px 0 4px;min-height:var(--u);text-align:right;border-radius:14px}.mx button:hover{background:none;text-decoration:underline;text-decoration-color:#cfc2f3;text-decoration-thickness:4px;text-underline-offset:5px}
+.mx .h{font-size:15px}.mx .cap{color:var(--soft);font-size:16px}.mx .op{font-size:26px}
+.mx u{display:none;width:13px;height:13px;border-radius:50%;background:var(--c);margin:auto}
+.mx b{border:3px solid #a392e6;border-radius:18px;align-self:stretch;justify-self:stretch;margin:-5px;pointer-events:none;z-index:1}
+@media(max-width:700px){.mx{--u:min(26px,6.8vw);gap:3px;grid-template-columns:auto repeat(6,var(--u)) 12px var(--u) 12px var(--u);font-size:12px}.mx button{font-size:14px;padding:0 4px 0 0}.mx .h span{display:none}.mx .h u{display:block}.mx .op{font-size:16px}.mx .cap{font-size:13px;white-space:nowrap}.mx b{border-width:2px;margin:-3px;border-radius:10px}}
+#teq{margin-top:22px}
+#power i{cursor:default;font-size:15px}#power i.half{background:color-mix(in srgb,var(--c) 34%,var(--bg));border-color:transparent}#power i.low{color:var(--soft)}#power .row-n{text-align:right;padding-right:10px}#power s{text-decoration:none}#power s+s{display:none}#power b{transition:opacity .2s}
+#psay{margin-bottom:18px}
+#strata{display:grid;gap:3px;height:150px;max-width:660px;margin:26px auto 0}#strata div{display:flex;flex-direction:column;border-radius:8px;overflow:hidden;background:var(--faint)}#strata div u{transition:flex-grow .3s}
+@media(max-width:700px){#power i{font-size:11px}#power .row-n{font-size:14px;padding-right:4px}#power s{display:none}#power s+s{display:inline}#strata{height:120px;gap:2px}#strata div{border-radius:5px}}
+/* scroll story */
+.story{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,5vw,64px);max-width:1040px;margin:auto;padding:0 20px}
+.stage{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:center}.stage svg{height:min(60vh,480px)}
+.beat{min-height:84vh;display:flex;flex-direction:column;justify-content:center}.beat p{max-width:36ch;font-size:clamp(20px,1.9vw,23px)}.beat h3{font-weight:500;letter-spacing:-.02em;font-size:clamp(29px,3.6vw,42px);line-height:1.12;margin-bottom:18px}.beat p:last-child{margin-bottom:0}
+/* arcs */
+.arc{max-width:460px;margin:auto}.arc path{fill:none;stroke-linecap:butt;transition:stroke-dasharray .6s,stroke-dashoffset .6s}
+.eq{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;font-size:22px;font-weight:600;min-height:60px}
+#check{height:clamp(320px,42vw,440px)}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,56px);align-items:center}
+#fan{max-width:460px;margin:auto}#broken{height:clamp(320px,42vw,460px)}#walk{height:clamp(300px,36vw,400px)}
+input[type=range]{-webkit-appearance:none;appearance:none;background:none;width:100%;max-width:420px;height:44px;margin:0;cursor:pointer}
+input::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,#f9c0c7,#ffd6b0,#fbeeb0,#bfe6cf,#b5d8f6,#cfc2f3)}input::-moz-range-track{height:10px;border-radius:5px;background:linear-gradient(90deg,#f9c0c7,#ffd6b0,#fbeeb0,#bfe6cf,#b5d8f6,#cfc2f3)}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-10px;border-radius:50%;background:#fff;border:7px solid #a392e6}input::-moz-range-thumb{box-sizing:border-box;width:30px;height:30px;border-radius:50%;background:#fff;border:7px solid #a392e6}
+.slide{display:flex;flex-direction:column;align-items:center;font-weight:600;margin-top:16px;text-align:center}
+#beads{display:grid;grid-template-columns:repeat(auto-fill,minmax(17px,1fr));gap:5px;margin:18px 0}#beads i{aspect-ratio:1;border-radius:50%;background:var(--faint)}
+.tex{display:block;overflow-x:auto;overflow-y:hidden;padding:4px 0}
+.huge{font-size:clamp(25px,6vw,68px);line-height:1.1;text-align:center;font-variant-numeric:lining-nums}
+pre{margin:0;overflow-x:auto;font:14.5px/1.6 "JetBrains Mono",Consolas,monospace;font-variant-ligatures:none}
+.end{margin-top:clamp(72px,11vw,140px);padding:clamp(64px,9vw,120px) 0 0;overflow:hidden}
+.end{position:relative;padding-bottom:clamp(230px,27vw,330px)}.end .col{position:relative;z-index:1}#aurora{position:absolute;inset:0;height:100%;--far:42%;--near:90%}
+:root[data-theme=dark] #aurora{--far:20%;--near:80%}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #aurora{--far:20%;--near:80%}}
+footer{padding:36px 20px;max-width:700px;margin:auto}footer li{margin-bottom:6px}
+@media(max-width:820px){#bduo{grid-template-columns:1fr!important}.story{grid-template-columns:1fr;gap:0}.stage{order:-1;height:50vh;background:var(--bg);z-index:2;top:0;padding-top:8px}.stage svg{height:46vh}.beat{min-height:62vh}.duo{grid-template-columns:1fr}.panel{border-radius:32px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div id="read"></div>
+<header><a href="/">Raimbek</a><a href="/blog/">All posts</a></header>
+
+<main>
+<h1>The most important page</h1>
+<!-- RAIMBEK: add 3-5 sentences of your own here. When did you first meet PageRank? What confused you, and what made it click? -->
+<p class="lead">Six pages, eight links. This is a whole tiny internet. Which page matters most? <b>Tap your guess.</b></p>
+<div class="panel" style="padding-top:0;margin-top:12px"><svg id="guess" role="group" aria-label="Six linked pages, tap one to guess"></svg><p class="say" id="gsay" aria-live="polite">An arrow means "this page links to that one".</p></div>
+
+<div class="col gap"><h2>A link is a small act of trust</h2>
+<p>In 1998 the web already had millions of pages, and search engines leaned heavily on counting words. Hide "pizza" on your page a thousand times, and you looked like the world's authority on pizza.</p>
+<p>Two Stanford students, Sergey Brin and Larry Page, looked at the links instead. When one page links to another, it's saying: this is worth your time. Their algorithm, <b>PageRank</b>, turns all those small votes into one score for every page. It doesn't find the pages about pizza. It helps decide which of them you see first.</p>
+<p>So how do you count the votes fairly? You let them flow.</p></div>
+
+<div class="story" id="story"><div>
+<section class="beat"><h3>Everyone starts equal</h3><p>We don't know who matters yet, so every page gets the same importance: one sixth.</p></section>
+<section class="beat"><h3>Now give it all away</h3><p>Every page hands everything it has to the pages it links to, split equally. <c- class="violet">Violet</c-> has three links, so each one gets a third.</p><p>Three gifts arrive at <c- class="peach">Peach</c-> at once, and it jumps ahead.</p></section>
+<section class="beat"><h3>And again</h3><p><c- class="peach">Peach</c-> has only one link, so everything it just received goes to <c- class="violet">Violet</c->.</p><p>This is the heart of the idea. A vote from an important page is worth more.</p></section>
+<section class="beat"><h3>Until nothing changes</h3><p>Keep going and the sizes calm down. Importance still flows along every link, but each page receives exactly as much as it gives.</p><p>That balance is the ranking.</p></section>
+</div><div class="stage"><svg id="flow" role="img" aria-label="Importance flowing between the six pages"></svg><p class="say" id="fsay" style="min-height:1.5em"></p></div></div>
+
+<section class="card rose">
+<div class="col"><h2>Check the balance yourself</h2><p>The final scores are surprisingly tidy: eighths. Tap any page to see where its importance comes from.</p></div>
+<div class="panel"><svg id="check" role="group" aria-label="The six pages at balance"></svg><div class="eq" id="eq" aria-live="polite"></div></div>
+</section>
+
+<section class="card peach">
+<div class="col"><h2>The whole web in one line</h2>
+<p>Every sum you just checked follows the same rule. A page's score <span data-t>x_i</span> adds up what it gets from each page <span data-t>j</span> that links to it, where <span data-t>N_j</span> is the number of links leaving <span data-t>j</span>:</p>
+<span class="tex">x_i = \sum_{j \to i} \frac{x_j}{N_j}</span>
+<p>Put the shares in a table called <span data-t>A</span>, with one column for each page that gives and one row for each page that receives. Then all six sums become a single line, and you can see it: the table times the scores gives back <i>the same scores</i>. Tap a row to read its sum.</p></div>
+<div class="panel"><div id="table" class="mx" role="group" aria-label="The table A times the scores gives the same scores"></div><div class="eq" id="teq" aria-live="polite"></div><div style="text-align:center;font-size:26px"><span class="tex">Ax = x</span></div></div>
+</section>
+
+<section class="card sun">
+<div class="col"><h2>A direction that survives</h2>
+<p>Most vectors get turned around when you multiply them by a matrix. A rare few keep pointing along the same line. They're called <b>eigenvectors</b>, and the amount they stretch is the <span style="white-space:nowrap"><b>eigenvalue</b> <span data-t>\lambda</span>.</span> Our ranking is one of them: <span data-t>Ax = \lambda x</span> with <span data-t>\lambda = 1</span>.</p>
+<p>Here is a small matrix and a full rainbow of directions. Multiply all of them at once, a few times, and watch where they go.</p></div>
+<div class="panel duo"><svg id="fan" viewBox="-230 -230 460 460" role="img" aria-label="A fan of colored lines folding onto one direction"></svg>
+<div style="text-align:center"><span class="tex" style="font-size:22px">\begin{bmatrix} 0.7 & 0.4 \\ 0.3 & 0.6 \end{bmatrix}</span><p class="say" id="fansay" aria-live="polite"></p><div class="row"><button class="go" id="mult">Multiply</button><button id="unfold">Fan out again</button></div></div></div>
+<div class="col" style="padding-top:36px"><p>Multiplying again and again is called the <b>power method</b>. It's exactly what we did with the six pages, and it's why nobody has to solve a giant equation to rank the web.</p></div>
+</section>
+
+<section class="card mint">
+<div class="col"><h2>Two links can ruin everything</h2><p>Our tiny web was kind. The real one isn't. Some pages link to nobody, and some link only to each other. Change what <c- class="violet">Violet</c-> links to, and see what happens to the total.</p></div>
+<div class="panel"><div class="row" id="kinds"><button id="k0" aria-pressed="false">Healthy web</button><button id="k1" aria-pressed="true">Dead end</button><button id="k2" aria-pressed="false">Trap</button></div>
+<div class="duo" style="margin-top:20px;grid-template-columns:minmax(0,7fr) minmax(0,5fr)" id="bduo"><svg id="broken" role="img" aria-label="The six pages with changed links"></svg><div><svg class="arc" id="barc" viewBox="0 0 460 236" role="img" aria-label="Total importance, split by page"></svg><p class="say" id="bsay" aria-live="polite"></p></div></div>
+<div class="slide"><label for="bored">How often does a surfer get bored? <output id="boredout">Never</output></label><input type="range" id="bored" min="0" max="50" step="5" value="0"><button id="replay">Start over</button></div></div>
+<div class="col" style="padding-top:36px"><p>The slider is Brin and Page's fix. They imagined someone surfing the web at random who usually clicks a link, but sometimes gets bored and jumps to any page at all. On a dead end, they always jump.</p>
+<p>The usual setting is 15% boredom, so <span data-t>d = 0.85</span> is the chance of following a link. In one line, with <span data-t>n</span> pages:</p>
+<span class="tex">G = d\,\hat{A} + \frac{1-d}{n}\,J</span>
+<p><span data-t>\hat{A}</span> is our table with every dead end linking to everyone, and <span data-t>J</span> is a table full of ones. Now nothing leaks and nobody gets stuck. Even <c- class="sun">Sun</c->, which no page links to, keeps a little light.</p>
+<p>There's a theorem behind this, by Perron and Frobenius. When every entry is positive and every column sums to 1, there is exactly one balance, and every fair start leads to it.</p></div>
+</section>
+
+<section class="card blue">
+<div class="col"><h2>Let the matrix do the work</h2><p>Now fill in <span data-t>G</span> for our six pages, with 15% boredom. Every link keeps 85% of its share, and every cell gets a small jump of 0.15 / 6 = 0.025. No cell is empty anymore.</p>
+<span class="tex">x_{k+1} = G\,x_k</span>
+<p>Start with equal scores and multiply. The result becomes the next input, and you multiply again.</p></div>
+<div class="panel"><div id="power" class="mx" role="group" aria-label="The matrix G times the current scores gives the next scores"></div><p class="say" id="psay" aria-live="polite"></p><div class="row"><button class="go" id="once">Multiply once</button><button id="settle">Until it settles</button><button id="reset">Start over</button></div>
+<div id="strata" role="img" aria-label="One stripe per round, showing how the scores settle"></div><p class="note" style="text-align:center;margin:10px 0 0">One stripe for every round. When the colors stop moving, you have the ranking.</p></div>
+</section>
+
+<section class="card violet">
+<div class="col"><h2>Just follow someone</h2><p>Here's my favorite part of the idea: now you can forget the matrix. Follow one bored surfer and drop a bead for every page they visit. Their path is random. The colors they collect are not.</p></div>
+<div class="panel"><svg id="walk" role="img" aria-label="A surfer moving between the six pages"></svg><div id="beads" aria-hidden="true"></div>
+<div class="duo"><div><svg class="arc" id="warc" viewBox="0 0 460 236" role="img" aria-label="Beads compared with the exact ranking"></svg><p class="note" style="text-align:center;margin:8px 0 0">Outer rainbow: the beads. Inner rainbow: the exact ranking.</p></div><div><p class="say" id="wsay"></p><div class="row"><button class="go" id="fast">Hurry up</button><button id="again">New surfer</button></div></div></div></div>
+</section>
+
+<section class="card rose">
+<div class="col" style="max-width:900px;text-align:center"><h2 style="text-align:center">And it scales</h2><p>For a million pages, the full table <span data-t>G</span> has this many entries:</p><p class="huge">1,000,000,000,000</p><p>But almost all of them are the same tiny jump. With about ten links per page, you only need to store:</p><p class="huge">10,000,000</p><p style="max-width:58ch;margin-inline:auto">So you walk through the real links and add the jump at the end. With 15% boredom, the error shrinks by at least about 15% with every round, however big the web is.</p></div>
+<div class="panel" ><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px"><b>Our six pages in Python</b><button id="copy">Copy</button></div><pre id="code">import numpy as np
+
+def pagerank(links, d=0.85, tol=1e-10, max_iter=1000):
+    n = len(links)
+    x = np.full(n, 1 / n)
+    for _ in range(max_iter):
+        dead = sum(x[j] for j in range(n) if not links[j])
+        new = np.full(n, (1 - d + d * dead) / n)
+        for j, targets in enumerate(links):
+            for i in targets:
+                new[i] += d * x[j] / len(targets)
+        if np.abs(new - x).sum() &lt; tol:
+            return new
+        x = new
+    return x
+
+# rose, peach, sun, mint, sky, violet
+links = [[1], [5], [1], [1], [5], [0, 3, 4]]
+print(pagerank(links).round(3))
+# [0.124 0.256 0.025 0.124 0.124 0.348]</pre></div>
+</section>
+
+<section class="end"><svg id="aurora" aria-hidden="true"></svg><div class="col"><h2>A little randomness keeps the light on</h2>
+<p>Following only the familiar links, the algorithm drains to nothing or runs in circles. Give it a small chance to wander, and it always finds its balance.</p>
+<p>I think people are a bit like that too. Sometimes the healthiest move is a jump to somewhere we had no reason to go.</p>
+<p>Google's ranking has grown far beyond this one formula, but its descendants are still in there. So next time an answer appears on your phone in half a second, take a moment for the quiet balance behind it.</p>
+<p><b>Stay curious, and have a bright day.</b></p></div></section>
+</main>
+<footer class="note"><p style="margin-bottom:8px"><b>Sources</b></p><ul style="padding-left:20px;margin:0"><li>S. Brin and L. Page, <a href="https://research.google/pubs/the-anatomy-of-a-large-scale-hypertextual-web-search-engine/">The Anatomy of a Large-Scale Hypertextual Web Search Engine</a>, 1998</li><li>Google, <a href="https://developers.google.com/search/docs/appearance/ranking-systems-guide">A guide to Google Search ranking systems</a></li></ul></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion:reduce)').matches,sum=a=>a.reduce((p,c)=>p+c,0),NS='http://www.w3.org/2000/svg';
+const NAME=['Rose','Peach','Sun','Mint','Sky','Violet'],C=['#f9c0c7','#ffd6b0','#fbeeb0','#bfe6cf','#b5d8f6','#cfc2f3'],M=['#ee9fac','#f5b87f','#f2d264','#8bcfab','#8abdec','#ae9de8'],CLS=['rose','peach','sun','mint','blue','violet'];
+const PTS=[[.3,.04],[.36,.52],[.02,.6],[.46,1],[1,.3],[.72,.56]],TALL=[[.22,0],[.36,.52],[0,.3],[.42,1],[1,.1],[.9,.62]],WEB=[[1],[5],[1],[1],[5],[0,3,4]],DEAD=[[1],[5],[1],[1],[5],[]],TRAP=[[1],[5],[1],[1],[5],[4]];
+const fair=()=>Array(6).fill(1/6);
+// one round: follow links with chance d, jump anywhere otherwise (and always from a dead end, once jumping is allowed)
+function step(L,x,d=1){const n=x.length,y=Array(n).fill((1-d)/n*sum(x));L.forEach((t,j)=>t.length?t.forEach(i=>y[i]+=d*x[j]/t.length):d<1&&y.forEach((_,i)=>y[i]+=d*x[j]/n));return y}
+function rank(L,d){let x=fair();for(let k=0;k<400;k++)x=step(L,x,d);return x}
+const BAL=rank(WEB,1),EX=rank(WEB,.85);
+
+// ---------- one loop, running only what is on screen ----------
+const live=new Map(),eye=new IntersectionObserver(es=>es.forEach(e=>{live.get(e.target).on=e.isIntersecting}));
+const animate=(el,fn)=>{live.set(el,{fn,on:false});eye.observe(el)};
+let last=0;requestAnimationFrame(function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;live.forEach(a=>a.on&&a.fn(dt));requestAnimationFrame(loop)});
+const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+
+// ---------- the little web ----------
+class Web{
+  constructor(svg,L,x,o={}){Object.assign(this,{svg,L,x,o,t:-1,left:0,dur:1.6,d:1});svg.innerHTML='<g></g><g></g><g></g>';[this.gl,this.gn,this.gm]=svg.children;
+    NAME.forEach((n,i)=>{const g=document.createElementNS(NS,'g');g.innerHTML=`<circle fill="${C[i]}"/><text class="n" text-anchor="middle" font-size="16">${n}</text><text class="v" text-anchor="middle" font-size="17" style="fill:#383a5c"></text>`;
+      if(o.tap){g.setAttribute('class','pg');g.setAttribute('tabindex',0);g.setAttribute('role','button');g.setAttribute('aria-label',n);g.onclick=()=>o.tap(i);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();o.tap(i)}}}
+      this.gn.append(g)});
+    const ro=new ResizeObserver(()=>this.draw());ro.observe(svg);animate(svg,dt=>this.tick(dt))}
+  p(i){const w=this.svg.clientWidth,h=this.svg.clientHeight;const n=w<480,P=n?TALL:PTS,m=n?36:56;return[m+P[i][0]*(w-2*m),58+P[i][1]*(h-128)]}
+  s(){return Math.max(.6,Math.min(1.15,this.svg.clientWidth/620,this.svg.clientHeight/430))}
+  r(v){return(13+Math.sqrt(Math.max(0,v))*72)*this.s()}
+  at(j,i,u){const a=this.p(j),b=this.p(i),cx=(a[0]+b[0])/2-(b[1]-a[1])*.2,cy=(a[1]+b[1])/2+(b[0]-a[0])*.2,q=1-u;return[q*q*a[0]+2*q*u*cx+u*u*b[0],q*q*a[1]+2*q*u*cy+u*u*b[1]]}
+  shown(){if(this.t<0)return this.x;const a=1-ease(this.t/.35),b=ease((this.t-.6)/.4);return this.x.map((v,i)=>v*a+this.nx[i]*b)}
+  draw(){
+    const v=this.shown(),R=v.map(q=>this.r(q));
+    const under=[],over=[];this.L.forEach((t,j)=>t.forEach(i=>{ // each link is a ribbon that stops at the edge of the page it reaches
+      const pt=[];for(let k=0;k<=24;k++)pt.push(this.at(j,i,k/24));const e=this.p(i),in_=q=>Math.hypot(q[0]-e[0],q[1]-e[1])<R[i]+13,cut=pt.findIndex(in_),use=pt.slice(0,Math.max(2,cut)),z=use.at(-1),y=use.at(-2),g=Math.atan2(z[1]-y[1],z[0]-y[0])*180/Math.PI,dim=this.focus!=null&&this.focus!==i,col=dim?'var(--faint)':M[j];
+      (dim?under:over).push(`<g><path d="M${use.join('L')}" fill="none" stroke="${col}" stroke-width="${this.focus===i?6:3.5}" stroke-linecap="round"/><path d="M9 0L-5 -8Q-2 0 -5 8z" fill="${col}" stroke="${col}" stroke-width="2" stroke-linejoin="round" transform="translate(${z})rotate(${g})"/></g>`)}));this.gl.innerHTML=under.join('')+over.join('');
+    [...this.gn.children].forEach((g,i)=>{const[x,y]=this.p(i);g.setAttribute('transform',`translate(${x} ${y})`);const[c,n,t]=g.children;c.setAttribute('r',R[i]);n.setAttribute('y',R[i]+19);t.setAttribute('y',6);t.textContent=this.t<0&&this.o.num&&R[i]>22?(this.o.num===8?Math.round(this.x[i]*8)+'/8':Math.round(this.x[i]*100)+'%'):''});
+    let m='';if(this.t>=0){const u=ease((this.t-.12)/.72);if(this.t>.08&&this.t<.9)this.L.forEach((t,j)=>t.forEach(i=>{const w=this.x[j]/t.length;if(w>.0005){const[a,b]=this.at(j,i,u);m+=`<circle cx="${a}" cy="${b}" r="${(4+Math.sqrt(w)*38)*this.s()}" fill="${M[j]}"/>`}}))}
+    this.gm.innerHTML=m}
+  run(n,dur=1.6,done){this.left=n;this.dur=dur;this.done=done;this.t=-1;
+    if(still){while(this.left-->0){this.x=step(this.L,this.x,this.d);this.o.each?.(this)}this.left=0;this.draw();done?.()}}
+  stop(x){this.left=0;this.t=-1;this.done=null;if(x)this.x=x;this.draw()}
+  tick(dt){
+    if(this.t<0){if(this.left<1)return;this.left--;this.nx=step(this.L,this.x,this.d);this.t=0}
+    this.t+=dt/this.dur;if(this.t>=1){this.x=this.nx;this.t=-1;this.o.each?.(this);if(this.left<1){this.draw();const f=this.done;this.done=null;f?.();return}}
+    this.draw()}
+}
+
+// ---------- the share rainbow: all importance as one arc ----------
+function arc(svg,rows){ // rows: [{r,w,x}]
+  svg.innerHTML=rows.map(({r,w},k)=>`<path d="M${230-r} 226A${r} ${r} 0 0 1 ${230+r} 226" stroke="var(--faint)" stroke-width="${w}"/>`+C.map(c=>`<path pathLength="1" d="M${230-r} 226A${r} ${r} 0 0 1 ${230+r} 226" stroke="${c}" stroke-width="${w}"/>`).join('')).join('');
+  return(k,x)=>{let a=0;x.forEach((v,i)=>{const p=svg.children[k*7+1+i];p.setAttribute('stroke-dasharray',`${Math.max(0,v)} 2`);p.setAttribute('stroke-dashoffset',-a);a+=v})}}
+
+// ---------- 1. the guess ----------
+const G=new Web($('guess'),WEB,fair(),{num:100,tap:i=>{
+  const why=i===5?'You saw it. Violet has only two links coming in, but one of them is from Peach.':i===1?'A good instinct: Peach has the most links, three of them. But Violet wins with two, because one is from Peach.':i===2?'Sun is quiet. Nobody links to it at all. Violet wins.':`${NAME[i]} has just one link coming in. Violet wins, because important Peach points to it.`;
+  $('gsay').textContent='Let\'s count the votes...';G.stop(fair());G.run(24,.42,()=>{G.stop(BAL);$('gsay').textContent=why+' Tap again to replay.'})}});
+
+// ---------- 2. the scroll story ----------
+const F=new Web($('flow'),WEB,fair(),{num:100}),X1=step(WEB,fair()),beats=[...document.querySelectorAll('.beat')];let beat=-1;
+const talk=['Everyone has 17%','Round 1','Round 2','Balance'];
+function play(i){if(i===beat)return;beat=i;$('fsay').textContent=talk[i];
+  if(i===0)F.stop(fair());if(i===1){F.stop(fair());F.run(1,2.4)}if(i===2){F.stop(X1);F.run(1,2.4)}if(i===3){F.stop(step(WEB,X1));F.run(26,.5,()=>F.stop(BAL))}}
+const bo=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&play(beats.indexOf(e.target))),{rootMargin:innerWidth>820?'-45% 0px -45% 0px':'-70% 0px -20% 0px'});beats.forEach(b=>bo.observe(b));
+
+// ---------- 3. check the balance ----------
+const chip=(i,t)=>`<c- class="${CLS[i]}">${t}</c->`;
+const K=new Web($('check'),WEB,BAL,{num:8,tap:look});
+function look(i){K.focus=i;K.draw();const src=WEB.map((t,j)=>t.includes(i)?j:-1).filter(j=>j>=0),e=v=>Math.round(v*8)+'/8';
+  $('eq').innerHTML=chip(i,NAME[i]+' '+e(BAL[i]))+' = '+(src.length?src.map(j=>chip(j,e(BAL[j]/WEB[j].length)+' from '+NAME[j])).join(' + '):'0, because nobody links to it')}
+look(5);
+
+// ---------- 4. the table ----------
+{const eighth=v=>v<.01?'0':Math.round(v*8)+'/8',at=(r,c)=>`grid-row:${r};grid-column:${c}`,share=j=>WEB[j].length>1?'1/'+WEB[j].length:'1';
+ let h=`<span class="cap" style="${at(1,'2/8')}">From</span><span class="cap" style="${at(1,9)}">Score</span><span class="cap" style="${at(1,11)}">Again</span><span class="cap" style="${at(2,1)};text-align:right;padding-right:10px">To</span><span class="op" style="${at('3/9',8)}">×</span><span class="op" style="${at('3/9',10)}">=</span>`;
+ NAME.forEach((n,i)=>{const cell=(c,on,k,t)=>`<i data-r="${i}" class="${on?'on '+CLS[k]:''}" style="${at(i+3,c)}">${t}</i>`;
+  h+=`<span class="h ${CLS[i]}" style="${at(2,i+2)}"><span>${n}</span><u></u></span><button data-r="${i}" style="${at(i+3,1)}">${n}</button>`;
+  for(let j=0;j<6;j++)h+=cell(j+2,WEB[j].includes(i),j,WEB[j].includes(i)?share(j):'');
+  for(const c of[9,11])h+=cell(c,BAL[i]>.01,i,eighth(BAL[i]))});
+ $('table').innerHTML=h+`<b id="ring"></b><b id="ring2" style="${at('3/9',9)}"></b><b id="ring3"></b>`;
+ const read=i=>{$('ring').style=at(i+3,'2/8');$('ring3').style=at(i+3,11);const src=[0,1,2,3,4,5].filter(j=>WEB[j].includes(i));
+  $('teq').innerHTML=chip(i,NAME[i]+' '+eighth(BAL[i]))+' = '+(src.map(j=>`${share(j)} × `+chip(j,NAME[j]+' '+eighth(BAL[j]))).join(' + ')||'0, because its row is empty')};
+ $('table').onclick=e=>{const c=e.target.closest('[data-r]');if(c)read(+c.dataset.r)};read(1)}
+
+// ---------- 5. the folding rainbow ----------
+const N=48,start=[...Array(N)].map((_,k)=>(k+.5)/N*2*Math.PI);let ang=[...start],to=null,times=0;
+const mul=a=>{const x=Math.cos(a),y=Math.sin(a);let b=Math.atan2(.3*x+.6*y,.7*x+.4*y);while(b-a>Math.PI)b-=2*Math.PI;while(b-a<-Math.PI)b+=2*Math.PI;return b};
+const mix=(P,u)=>{const f=u*6,a=Math.floor(f),h=c=>[1,3,5].map(q=>parseInt(c.slice(q,q+2),16)),A=h(P[a%6]),B=h(P[(a+1)%6]);return`rgb(${A.map((v,i)=>Math.round(v+(B[i]-v)*(f-a)))})`};
+$('fan').innerHTML='<path d="M-179 134L179 -134" stroke="var(--ink)" stroke-width="2" stroke-dasharray="1 8" stroke-linecap="round"/>'+start.map((_,k)=>{return`<g><path d="M24 0H196" stroke="${mix(C,k/N)}" stroke-width="9" stroke-linecap="round"/><circle cx="200" r="8" fill="${mix(M,k/N)}"/></g>`}).join('');
+const fan=()=>[...$('fan').children].slice(1).forEach((g,k)=>g.setAttribute('transform',`rotate(${-ang[k]*180/Math.PI})`));
+const fsay=()=>$('fansay').textContent=times===0?'Forty-eight directions. Which one survives?':times<4?`Multiplied ${times===1?'once':times===2?'twice':times+' times'}. They're leaning toward one line.`:`Multiplied ${times} times. The whole rainbow folded onto one line: the eigenvector.`;
+const aim=a=>{if(still){ang=a;fan()}else to=a};
+$('mult').onclick=()=>{aim((to||ang).map(mul));times++;fsay()};$('unfold').onclick=()=>{aim([...start]);times=0;fsay()};fan();fsay();
+animate($('fan'),dt=>{if(!to)return;let g=0;ang=ang.map((a,k)=>{g=Math.max(g,Math.abs(to[k]-a));return a+(to[k]-a)*Math.min(1,dt*4.5)});if(g<.002){ang=to;to=null}fan()});
+
+// ---------- 6. break it, repair it ----------
+const barc=arc($('barc'),[{r:188,w:56}]);let kind=1,rounds=0,prev=null;const KINDS=[WEB,DEAD,TRAP];
+const B=new Web($('broken'),DEAD,fair(),{num:100,each:w=>{rounds++;w.dur=Math.max(kind===2&&!+$('bored').value?.7:.24,1.1*.86**rounds);const gap=prev?sum(w.x.map((v,i)=>Math.abs(v-prev[i]))):1;prev=w.x;tell(gap);if(gap<.006||sum(w.x)<1e-6)w.left=0}});
+function tell(gap){barc(0,B.x);const tot=sum(B.x),z=+$('bored').value,top=B.x.indexOf(Math.max(...B.x));let m;
+  if(tot<1e-6)m='Violet keeps everything it receives and passes nothing on. The whole web has gone dark.';
+  else if(tot<.999)m=`Only ${Math.round(tot*100)}% is left. Violet has nobody to give to.`;
+  else if(kind===2&&!z&&rounds>2)m='Sky and Violet have it all, and they will trade it back and forth forever.';
+  else if(gap<.006)m=`Balance. ${NAME[top]} leads with ${Math.round(B.x[top]*100)}%`+(z?', and every page keeps some light.':'. But Sun, which nobody links to, has nothing.');
+  else m=rounds?'Still flowing...':'Everyone starts equal.';$('bsay').textContent=m}
+function restart(){const z=+$('bored').value;$('boredout').textContent=z?z+'% of the time':'Never';B.L=KINDS[kind];B.d=1-z/100;rounds=0;prev=null;B.stop(fair());tell(1);B.run(60,1.1)}
+[0,1,2].forEach(k=>$('k'+k).onclick=()=>{kind=k;[0,1,2].forEach(q=>$('k'+q).setAttribute('aria-pressed',q===k));restart()});$('bored').oninput=restart;$('replay').onclick=restart;restart();
+
+// ---------- 7. the same thing with the matrix ----------
+{const D=.85,G6=NAME.map((_,i)=>WEB.map(t=>(1-D)/6+(t.includes(i)?D/t.length:0))),at=(r,c)=>`grid-row:${r};grid-column:${c}`,pc=v=>Math.round(v*100)+'%',dec=(v,n)=>v.toFixed(n).slice(1),box=$('power'),wait=ms=>new Promise(f=>setTimeout(f,still?0:ms));
+ let total=1;for(let x=fair(),y;;x=y,total++){y=step(WEB,x,D);if(sum(y.map((v,i)=>Math.abs(v-x[i])))<.004)break}
+ let h=`<span class="cap" style="${at(1,'2/8')}">G</span><span class="cap" style="${at(1,9)}">Now</span><span class="cap" style="${at(1,11)}">Next</span><span class="op" style="${at('3/9',8)}">×</span><span class="op" style="${at('3/9',10)}">=</span>`;
+ NAME.forEach((n,i)=>{h+=`<span class="h ${CLS[i]}" style="${at(2,i+2)}"><span>${n}</span><u></u></span><span class="row-n" style="${at(i+3,1)}">${n}</span>`;
+  G6[i].forEach((v,j)=>h+=`<i class="${v>.5?'on ':v>.1?'half ':'low '}${CLS[j]}" style="${at(i+3,j+2)}"><s>${dec(v,3)}</s><s>${dec(v,2)}</s></i>`);
+  h+=`<i class="now on ${CLS[i]}" style="${at(i+3,9)}"></i><i class="next ${CLS[i]}" style="${at(i+3,11)}"></i>`});
+ box.innerHTML=h+`<b style="${at(3,'2/8')}"></b><b style="${at('3/9',9)}"></b><b style="${at(3,11)}"></b>`;
+ const now=[...box.querySelectorAll('.now')],nxt=[...box.querySelectorAll('.next')],rings=[...box.querySelectorAll('b')],ring=i=>rings.forEach((b,k)=>{b.style.opacity=i<0?0:1;if(i>=0&&k!==1)b.style.gridRow=i+3});
+ let x,y,round,run=0;const busy=b=>{$('once').disabled=$('settle').disabled=b};
+ const stripe=(k,v)=>{$('strata').children[k].innerHTML=v.map((q,i)=>`<u style="flex:${q} 0 0;background:${C[i]}"></u>`).join('')};
+ const put=(i,v)=>{nxt[i].classList.toggle('on',v!=null);nxt[i].textContent=v==null?'':pc(v)};
+ function clear(){run++;x=fair();y=null;round=0;ring(-1);busy(false);now.forEach((c,i)=>c.textContent=pc(x[i]));nxt.forEach((_,i)=>put(i));$('strata').style.gridTemplateColumns=`repeat(${total+1},1fr)`;$('strata').innerHTML='<div></div>'.repeat(total+1);stripe(0,x);$('psay').textContent='Everyone starts with one sixth.'}
+ const shift=async ms=>{ // the result slides over and becomes the next input
+  if(!y)return;const dx=now[0].offsetLeft-nxt[0].offsetLeft;if(!still)await Promise.all(nxt.map(c=>c.animate([{transform:'none'},{transform:`translateX(${dx}px)`}],{duration:ms,easing:'ease-in-out'}).finished));
+  x=y;y=null;now.forEach((c,i)=>c.textContent=pc(x[i]));nxt.forEach((_,i)=>put(i))};
+ const verdict=()=>{const gap=sum(y.map((v,i)=>Math.abs(v-x[i])));if(round>=total){$('psay').textContent=`Round ${round}. The scores have settled. Violet leads with ${pc(y[5])}.`;busy(true);return true}
+  $('psay').textContent=`Round ${round}. ${NAME[y.indexOf(Math.max(...y))]} is ahead. In total, the scores moved by ${pc(gap)}.`};
+ async function round1(slow){const me=run;await shift(slow?450:110);if(me!==run)return true;const z=step(WEB,x,D);
+  if(slow)for(let i=0;i<6;i++){ring(i);const src=[0,1,2,3,4,5].filter(j=>WEB[j].includes(i)),rest=1-sum(src.map(j=>x[j]));
+   $('psay').textContent=`${NAME[i]}: `+src.map(j=>`${dec(G6[i][j],3)} × ${pc(x[j])} + `).join('')+`.025 × ${pc(rest)} ≈ ${pc(z[i])}`;await wait(350);if(me!==run)return true;put(i,z[i]);await wait(550);if(me!==run)return true}
+  else z.forEach((v,i)=>put(i,v));
+  y=z;round++;stripe(round,y);ring(-1);return verdict()}
+ $('once').onclick=async()=>{const me=run;busy(true);if(!await round1(true)&&me===run)busy(false)};
+ $('settle').onclick=async()=>{const me=run;busy(true);while(!await round1(false)&&me===run)await wait(170)};
+ $('reset').onclick=clear;clear()}
+
+// ---------- 8. one bored surfer ----------
+const W=new Web($('walk'),WEB,fair(),{}),BEADS=240,warc=arc($('warc'),[{r:196,w:40},{r:150,w:34}]);W.r=()=>30*W.s();
+const me=document.createElementNS(NS,'circle');me.setAttribute('fill','#fff');me.setAttribute('stroke','#a392e6');me.setAttribute('stroke-width',6);me.setAttribute('r',13);$('walk').append(me);
+$('beads').innerHTML='<i></i>'.repeat(BEADS);let count,here,next,hop,go,pace=2.2,tot;
+const choose=()=>{hop=Math.random()>=.85;next=hop?Math.floor(Math.random()*6):WEB[here][Math.floor(Math.random()*WEB[here].length)];go=0};
+const bead=()=>{$('beads').children[tot].style.background=C[here];count[here]++;tot++;warc(0,count.map(v=>v/tot));$('wsay').textContent=tot>=BEADS?`${BEADS} beads, one random walk, and almost the same rainbow.`:hop&&tot>1?`Bead ${tot}. Bored! Jumped to ${NAME[here]}.`:`Bead ${tot}: ${NAME[here]}.`};
+const place=()=>{let q;if(hop){const a=W.p(here),b=W.p(next),u=ease(go);q=[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u-Math.sin(u*Math.PI)*80]}else q=W.at(here,next,ease(go));me.setAttribute('cx',q[0]);me.setAttribute('cy',q[1])};
+const land=()=>{here=next;bead();choose()};
+function newWalk(){[...$('beads').children].forEach(b=>b.style.background='');count=Array(6).fill(0);tot=0;here=Math.floor(Math.random()*6);hop=false;pace=2.2;$('fast').disabled=false;bead();choose();place();if(still){while(tot<BEADS)land();place()}}
+warc(1,EX);newWalk();$('again').onclick=newWalk;$('fast').onclick=()=>{pace=40};
+animate($('beads'),()=>{});animate($('walk'),()=>{});
+{const on=()=>live.get($('beads')).on||live.get($('walk')).on;let t0=0;requestAnimationFrame(function f(t){const dt=Math.min(.05,(t-t0)/1000);t0=t;if(!still&&on()&&tot<BEADS){go+=dt*pace;while(go>=1&&tot<BEADS){const over=go-1;land();go=over}place()}requestAnimationFrame(f)})}
+
+// ---------- ending and small things ----------
+{ // a quiet aurora, drawn like the rainbow: flat pastel bands, green at the bottom and pink on top, folding slowly like a curtain
+  const el=$('aurora'),sin=Math.sin,COL=['#bfe6cf','#b5d8f6','#c3cbf7','#cfc2f3','#f9c0c7'];let t=8,W=0,H=0;
+  el.innerHTML=[0,1].map(n=>COL.map(c=>`<path style="fill:color-mix(in srgb,${c} ${n?'var(--near)':'var(--far)'},var(--bg))"/>`).join('')).join('');
+  const paint=()=>{const span=Math.max(W,760),N=Math.ceil(W/14);
+    [0,1].forEach(n=>COL.forEach((_,k)=>{let up='',down='';
+      for(let i=0;i<=N;i++){const x=i/N*W,u=x/span,a=n?u*5.2+2.4-t*.07:u*5.6+t*.08,
+        mid=n?H-125+44*sin(a)+16*sin(u*11+t*.1):H*.33+H*.13*sin(a)+H*.035*sin(u*12-t*.11),
+        fold=.5+.5*sin(a*1.35+1+n),step=(n?26:Math.min(46,H*.062))*(.45+.75*fold),y=mid+(2-k)*step,h=step*.36;
+        up+=`${i?'L':'M'}${x.toFixed(1)} ${(y-h).toFixed(1)}`;down=`L${x.toFixed(1)} ${(y+h).toFixed(1)}`+down}
+      el.children[n*5+k].setAttribute('d',up+down+'Z')}))};
+  new ResizeObserver(()=>{W=el.clientWidth;H=el.clientHeight;paint()}).observe(el);if(!still)animate(el,dt=>{t+=dt;paint()})}
+const prog=()=>$('read').style.transform=`scaleX(${scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)})`;addEventListener('scroll',prog,{passive:true});prog();
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').textContent);$('copy').textContent='Copied'}catch{getSelection().selectAllChildren($('code'));$('copy').textContent='Selected'}setTimeout(()=>$('copy').textContent='Copy',2000)};
+}
+function math(){document.querySelectorAll('.tex,[data-t]').forEach(e=>katex.render(e.textContent,e,{displayMode:e.classList.contains('tex'),throwOnError:false}))}
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js" onload="math()"></script>
+</body></html>
